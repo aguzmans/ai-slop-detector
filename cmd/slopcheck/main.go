@@ -25,12 +25,21 @@ type output struct {
 	Findings         []finding `json:"findings"`
 }
 
+// version is set by GoReleaser: -X main.version={{.Version}}.
+var version = "dev"
+
 func main() {
 	file := flag.String("file", "", "read input from this file instead of stdin")
 	plain := flag.Bool("plain", false, "treat input as plain text (tweets, LinkedIn, markdown) instead of HTML")
 	asJSON := flag.Bool("json", false, "emit JSON")
 	failOnFindings := flag.Bool("fail-on-findings", false, "exit 1 when any tell is found")
+	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
+
+	if *showVersion {
+		fmt.Printf("slopcheck %s\n", version)
+		return
+	}
 
 	var (
 		in  []byte

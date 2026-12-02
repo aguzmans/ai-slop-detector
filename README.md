@@ -30,8 +30,27 @@ That makes it usable from:
 
 ## Install
 
+As a library:
+
 ```bash
 go get github.com/aguzmans/ai-slop-detector
+```
+
+As the `slopcheck` CLI:
+
+```bash
+go install github.com/aguzmans/ai-slop-detector/cmd/slopcheck@latest
+```
+
+Prebuilt binaries are attached to every release for Linux, macOS, and Windows
+(amd64 and arm64). Download from
+[github.com/aguzmans/ai-slop-detector/releases](https://github.com/aguzmans/ai-slop-detector/releases).
+
+```bash
+curl -L -o slopcheck.tar.gz \
+  https://github.com/aguzmans/ai-slop-detector/releases/download/v0.0.2/ai-slop-detector_v0.0.2_linux_amd64.tar.gz
+tar xzf slopcheck.tar.gz
+./slopcheck -version
 ```
 
 ## Formats
@@ -97,9 +116,28 @@ Current families include antithesis reframes, fluff, AI vocabulary, verb substit
 ```bash
 go run ./cmd/slopcheck -plain -json < draft.txt
 go run ./cmd/slopcheck -file draft.html
+slopcheck -version
 ```
 
-Flags: `-plain`, `-json`, `-file`, `-fail-on-findings`.
+Flags: `-plain`, `-json`, `-file`, `-fail-on-findings`, `-version`.
+
+## Examples
+
+Runnable programs live in [`examples/`](examples/):
+
+```bash
+go run ./examples/tweet    # plain text, exit 1 on findings
+go run ./examples/blog     # HTML article
+go run ./examples/subset   # only comma-splice and antithesis detectors
+```
+
+See [`examples/README.md`](examples/README.md) for the options each one uses.
+
+## Releases
+
+Releases are SemVer tags. Pushing a `v*` tag builds the CLI for Linux, macOS,
+and Windows on amd64 and arm64, then publishes archives and checksums. See
+[`RELEASING.md`](RELEASING.md) and [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Design rules
 
