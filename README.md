@@ -48,7 +48,7 @@ Prebuilt binaries are attached to every release for Linux, macOS, and Windows
 
 ```bash
 curl -L -o slopcheck.tar.gz \
-  https://github.com/aguzmans/ai-slop-detector/releases/download/v0.0.2/ai-slop-detector_v0.0.2_linux_amd64.tar.gz
+  https://github.com/aguzmans/ai-slop-detector/releases/download/v0.0.3/ai-slop-detector_0.0.3_linux_amd64.tar.gz
 tar xzf slopcheck.tar.gz
 ./slopcheck -version
 ```
