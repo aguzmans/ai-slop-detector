@@ -199,6 +199,76 @@ func DetectFluffPhrases(content string) StyleIssue {
 	}
 }
 
+// DetectCorporateJargon finds enterprise-marketing vocabulary that sounds
+// impressive and names no measurable thing ("robust", "seamless", "empower",
+// "unlock", "streamline", "best practices"). It is the adjective/verb layer
+// that survives DetectFluffPhrases. Code blocks are excluded.
+func DetectCorporateJargon(content string) StyleIssue {
+	plain := StripCodeBlocks(content)
+	matches := corporateJargonRe.FindAllString(plain, -1)
+	count := len(matches)
+	if count == 0 {
+		return StyleIssue{}
+	}
+	examples := deduplicateStrings(matches, maxStyleExamples)
+	return StyleIssue{
+		Count:    count,
+		Examples: examples,
+		Description: fmt.Sprintf(
+			"marketing jargon used %d time(s) ('robust', 'seamless', 'empower', 'unlock')",
+			count,
+		),
+		Instruction: "replace each flagged word with the concrete, measurable claim it is standing in for: " +
+			"'robust'→the failure it survives, 'seamless'→the step the user skips, " +
+			"'empower'/'unlock'→what the user can now do, 'streamline'→which step disappeared",
+	}
+}
+
+// DetectSignpostAdverbs finds sentence-opening signpost adverbs ("Moreover,",
+// "Furthermore,", "Notably,") anywhere in the text, not only at the start of
+// an attribution paragraph. Code blocks are excluded.
+func DetectSignpostAdverbs(content string) StyleIssue {
+	plain := StripCodeBlocks(content)
+	matches := signpostAdverbRe.FindAllString(plain, -1)
+	count := len(matches)
+	if count == 0 {
+		return StyleIssue{}
+	}
+	examples := deduplicateStrings(matches, maxStyleExamples)
+	return StyleIssue{
+		Count:    count,
+		Examples: examples,
+		Description: fmt.Sprintf(
+			"signpost adverb used %d time(s) ('Moreover,', 'Furthermore,', 'Notably,')",
+			count,
+		),
+		Instruction: "delete the signpost and connect the sentences by their content; " +
+			"if the second sentence adds a separate fact, start a new sentence with that fact",
+	}
+}
+
+// DetectAnnouncementHype finds launch-post affect that names no fact
+// ("we're excited to share", "thrilled to announce") and the empty
+// "the landscape is shifting" framing. Code blocks are excluded.
+func DetectAnnouncementHype(content string) StyleIssue {
+	plain := StripCodeBlocks(content)
+	matches := announcementHypeRe.FindAllString(plain, -1)
+	count := len(matches)
+	if count == 0 {
+		return StyleIssue{}
+	}
+	examples := deduplicateStrings(matches, maxStyleExamples)
+	return StyleIssue{
+		Count:    count,
+		Examples: examples,
+		Description: fmt.Sprintf(
+			"announcement hype used %d time(s) ('excited to share', 'the landscape is shifting')",
+			count,
+		),
+		Instruction: "replace the affect with the fact it is covering: what shipped, for whom, and what changes",
+	}
+}
+
 // DetectRhetoricalQAndA finds the "question-then-its-own-answer" AI-tell:
 // a short question followed by a short self-answer ("John? Who's John?"
 // or "Is X important? Yes."). The pattern is heavily used in AI-generated

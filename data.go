@@ -93,6 +93,15 @@ var negAffirmNoLongerRe = regexp.MustCompile(`(?i)\b(?:is|are|was|were)\s+no\s+l
 // such as "the result is fast, not cheap" out of the hard lead gate.
 var negAffirmCommaRe = regexp.MustCompile(`(?i)\b(?:is|are|was|were)\s+(?:a|an|the)\s+[^,.;!?\n]{1,80},\s+not\s+(?:a|an|the)\s+[^.;!?\n]{1,100}`)
 
+// negAffirmContractedRe matches the contracted single-sentence antithesis
+// "X isn't just a patch, it's a rethink": the negated copula is contracted and
+// the affirmation is joined by a comma, so negAffirmCommaRe (needs "is a ...,
+// not a ...") and negAffirmRe (needs a sentence terminator) both miss it.
+// Motivating case found 2026-12-03 while testing slopcheck 0.0.3 on drafts.
+// The just/only/merely/simply qualifier keeps plain contrasts ("it isn't
+// small, it's medium") out.
+var negAffirmContractedRe = regexp.MustCompile(`(?i)\b(?:isn't|aren't|wasn't|weren't|is\s+not|are\s+not|was\s+not|were\s+not)\s+(?:just|only|merely|simply)\s+[^,.!?\n]{1,80},\s*(?:it|they|this|that|these|those)(?:'s|'re|\s+(?:is|are|was|were))\b`)
+
 // negAffirmSpan is a [start,end) byte range of one matched antithesis instance.
 type negAffirmSpan struct{ start, end int }
 
@@ -133,6 +142,11 @@ func negationAffirmationSpans(plain string) []negAffirmSpan {
 	// Variant 7: single-sentence comma antithesis — "X is a Y, not a Z."
 	// (the Karmada opening; no sentence terminator or pronoun follow-on).
 	for _, m := range negAffirmCommaRe.FindAllStringIndex(plain, -1) {
+		spans = append(spans, negAffirmSpan{m[0], m[1]})
+	}
+	// Variant 8: contracted single-sentence antithesis — "X isn't just a
+	// patch, it's a rethink" (comma-joined, no sentence terminator).
+	for _, m := range negAffirmContractedRe.FindAllStringIndex(plain, -1) {
 		spans = append(spans, negAffirmSpan{m[0], m[1]})
 	}
 	return mergeNegAffirmSpans(spans)
@@ -275,6 +289,9 @@ var definitiveFluffRe = regexp.MustCompile(`(?i)\b(?:` +
 	`(?:at the end of the day)|` +
 	`(?:needless to say)|` +
 	`(?:without (?:further )?ado)|` +
+	`(?:here(?:'|\x{2019})?s\s+(?:what\s+(?:you|we)\s+(?:need|should|must)\s+(?:to\s+)?know|the\s+thing))|` +
+	`(?:here\s+is\s+what\s+(?:you|we)\s+(?:need|should|must)\s+(?:to\s+)?know)|` +
+	`(?:let(?:'|\x{2019})?s\s+(?:dive\s+in|break\s+it\s+down))|` +
 	`(?:as (?:we|you) (?:can see|know|(?:all )?(?:know|understand|agree)))|` +
 	`(?:in (?:this|our) (?:day and age|modern world|digital age))` +
 	`)\b`)
@@ -287,11 +304,45 @@ var probableFluffRe = regexp.MustCompile(`(?i)\b(?:` +
 	`(?:dive(?:s|d|ing)?\s+deep(?:er)?\s+into)|` +
 	`(?:in\s+order\s+to)|` +
 	`(?:utiliz(?:e|es|ed|ing|ation))|` +
-	`(?:leverage(?:s|d|ing)?(?:\s+(?:the|this|these|your|our|its)))|` +
+	`(?:leverag(?:e|es|ed|ing))|` +
 	`(?:game[\s-]changer)|` +
 	`(?:paradigm\s+shift)|` +
 	`(?:the\s+fact\s+that)|` +
 	`(?:touch\s+base)|` +
 	`(?:move\s+the\s+needle)|` +
 	`(?:at\s+(?:its|the)\s+core)` +
+	`)\b`)
+
+// corporateJargonRe matches the enterprise-marketing vocabulary that survives
+// the fluff list: adjectives and verbs that sound impressive and say nothing
+// measurable. "We leverage a robust, seamless platform to empower teams and
+// unlock value" scored clean before this row existed (found 2026-12-03 while
+// testing slopcheck 0.0.3). Kept separate from probableFluffRe so the finding
+// names its own family and the fix is "say the measurable thing".
+//
+// "robustness"/"robustness testing" stays out on purpose: that is a technical
+// term, not marketing. A penalty, never a block.
+var corporateJargonRe = regexp.MustCompile(`(?i)\b(?:` +
+	`robust(?:ly)?|seamless(?:ly)?|frictionless|` +
+	`empower(?:s|ed|ing)?|unlock(?:s|ed|ing)?|` +
+	`streamlin(?:e|es|ed|ing)|synerg(?:y|ies|istic)|` +
+	`best[-\s]practices?|value[-\s]add(?:ed|ing)?` +
+	`)\b`)
+
+// signpostAdverbRe matches the sentence-opening signpost adverbs that narrate
+// the structure instead of the content ("Moreover,", "Furthermore,", "That is
+// why ..."). DetectTransitionOpener only checks paragraph openers inside an
+// attribution paragraph, so a signpost mid-text ("The fix ships Friday.
+// Moreover, the cache warms on boot.") scored clean — found 2026-12-03.
+// Capitalisation is required: a lower-case "moreover," is the same filler in a
+// different costume, but the capital form is what AI drafts actually emit and
+// matching it case-sensitively keeps "the team, moreover, said" out.
+var signpostAdverbRe = regexp.MustCompile(`\b(?:Moreover|Furthermore|Additionally|Consequently|Notably|In addition|What is more),\s`)
+
+// announcementHypeRe matches the launch-post affect that names no fact:
+// "we're excited to share", "thrilled to announce". The emotion is the
+// content; there is nothing to quote or measure. [found 2026-12-03]
+var announcementHypeRe = regexp.MustCompile(`(?i)\b(?:` +
+	`(?:we(?:'|’)?re\s+|we\s+are\s+)?(?:excited|thrilled|proud|happy)\s+to\s+(?:share|announce|unveil|introduce)|` +
+	`(?:the|this)\s+landscape\s+(?:is\s+)?(?:shifting|evolving|changing)` +
 	`)\b`)
