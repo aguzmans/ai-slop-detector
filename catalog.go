@@ -60,6 +60,9 @@ const (
 	KindSecondhandCitation  SlopKind = "secondhand_citation"
 	KindRelayAttribution    SlopKind = "relay_attribution"
 	KindOverclaimScope      SlopKind = "overclaim_scope"
+	KindCorporateJargon     SlopKind = "corporate_jargon"
+	KindSignpostAdverb      SlopKind = "signpost_adverb"
+	KindAnnouncementHype    SlopKind = "announcement_hype"
 )
 
 // SlopScope is where a tell applies. It is metadata stamped onto findings for
@@ -112,6 +115,19 @@ const RelayAttributionPromptRule = `- DO NOT PARROT ONE SOURCE OR FRONT THE AUTH
 
 const OverclaimScopePromptRule = `- SCOPE CLAIMS TO THEIR EVIDENCE: a result from one company, benchmark, or domain is not a universal law. Do not write "outperforms frontier models", "the only way", "every business", "always/never" unless the source establishes exactly that. Name the condition instead ("on MATH500", "in AT&T's deployment", "for schema-bound tasks"). Replace absolutes with the qualified reality ("often", "many", "one way").`
 
+// CorporateJargonPromptRule backs KindCorporateJargon. The tell is the
+// enterprise-marketing word that sounds impressive and names nothing
+// measurable; the fix is the measurable claim, not a synonym.
+const CorporateJargonPromptRule = `- NO MARKETING ADJECTIVES: do not write "robust", "seamless", "frictionless", "empower", "unlock", "streamline", "best practices", or "value-add". Each one hides a measurable claim: name the failure it survives, the step the user skips, or the thing the user can now do. "A robust cache" → "the cache survives a broker restart"; "seamless migration" → "the migration needs no downtime".`
+
+// SignpostAdverbPromptRule backs KindSignpostAdverb: the sentence-opening
+// "Moreover,"/"Furthermore," that narrates structure instead of content.
+const SignpostAdverbPromptRule = `- NO SIGNPOST ADVERBS: do not open a sentence with "Moreover,", "Furthermore,", "Additionally,", "Consequently,", "Notably,", or "In addition,". The connection between two facts is carried by the facts themselves. If the second sentence adds a separate fact, start it with that fact.`
+
+// AnnouncementHypePromptRule backs KindAnnouncementHype: launch-post affect
+// and empty "the landscape is shifting" framing.
+const AnnouncementHypePromptRule = `- NO ANNOUNCEMENT AFFECT: do not write "we're excited to share", "thrilled to announce", or "the landscape is shifting/evolving". State what shipped, for whom, and what changes; the reader supplies the enthusiasm.`
+
 // CommaSplicePromptRule backs KindCommaSplice. The tell is a comma splice:
 // two independent clauses joined by only a comma, which reads as disconnected
 // staccato ("The meter climbs, the ticket sits untouched").
@@ -158,6 +174,14 @@ var slopCatalog = []SlopEntry{
 	{ID: "SLOP-016", Kind: KindSecondhandCitation, Scope: ScopeBody, Severity: SeverityPenalty, Label: "secondhand citation", Detect: DetectSecondhandCitation, PromptText: SecondhandCitationPromptRule},
 	{ID: "SLOP-017", Kind: KindRelayAttribution, Scope: ScopeBody, Severity: SeverityPenalty, Label: "relay attribution", Detect: DetectRelayAttribution, PromptText: RelayAttributionPromptRule},
 	{ID: "SLOP-018", Kind: KindOverclaimScope, Scope: ScopeBody, Severity: SeverityPenalty, Label: "overclaim scope", Detect: DetectOverclaimScope, PromptText: OverclaimScopePromptRule},
+	// Enterprise-marketing vocabulary that survives the fluff list; a penalty,
+	// never a block (found 2026-12-03: "robust/seamless/empower/unlock" scored
+	// clean). Prompt side is CorporateJargonPromptRule.
+	{ID: "SLOP-020", Kind: KindCorporateJargon, Scope: ScopeBody, Severity: SeverityPenalty, Label: "marketing jargon", Detect: DetectCorporateJargon, PromptText: CorporateJargonPromptRule},
+	// Signpost adverbs mid-text ("Moreover,") and launch-post affect. Both are
+	// penalties: they read as AI even when the facts are fine.
+	{ID: "SLOP-021", Kind: KindSignpostAdverb, Scope: ScopeBody, Severity: SeverityPenalty, Label: "signpost adverbs", Detect: DetectSignpostAdverbs, PromptText: SignpostAdverbPromptRule},
+	{ID: "SLOP-022", Kind: KindAnnouncementHype, Scope: ScopeBody, Severity: SeverityPenalty, Label: "announcement hype", Detect: DetectAnnouncementHype, PromptText: AnnouncementHypePromptRule},
 }
 
 // catalogByKind indexes slopCatalog for O(1) lookup by kind.
@@ -309,7 +333,14 @@ func normalizeInput(content string, format SlopFormat) string {
 			continue
 		}
 		b.WriteString("<p>")
-		b.WriteString(html.EscapeString(block))
+		escaped := html.EscapeString(block)
+		// Detectors match apostrophe-bearing tells ("Here's what you need to
+		// know", "isn't just X, it's Y"). Escaping turned every apostrophe into
+		// &#39;, so those patterns silently never fired on plain input. Put the
+		// apostrophe back; a bare ' cannot open a tag, so escaping it buys
+		// nothing.
+		escaped = strings.ReplaceAll(escaped, "&#39;", "'")
+		b.WriteString(escaped)
 		b.WriteString("</p>\n")
 	}
 	return b.String()

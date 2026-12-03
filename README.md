@@ -109,7 +109,7 @@ Each tell is one row in `catalog.go`:
 
 Adding a tell means adding one detector and one catalog row. The prompt text, detector, and report stay in the same place.
 
-Current families include antithesis reframes, fluff, AI vocabulary, verb substitutions, rhetorical Q&A, dramatic fragments, staccato bursts, comma splices, transition openers, vendor tone, uncited authority, capability-to-outcome inflation, heading significance, and sourcing tells.
+Current families include antithesis reframes, fluff, AI vocabulary, marketing jargon, signpost adverbs, announcement hype, verb substitutions, rhetorical Q&A, dramatic fragments, staccato bursts, comma splices, transition openers, vendor tone, uncited authority, capability-to-outcome inflation, heading significance, and sourcing tells.
 
 ## CLI
 
@@ -119,7 +119,15 @@ go run ./cmd/slopcheck -file draft.html
 slopcheck -version
 ```
 
-Flags: `-plain`, `-json`, `-file`, `-fail-on-findings`, `-version`.
+Flags: `-plain`, `-json`, `-file`, `-fail-on-findings`, `-kinds`, `-version`.
+
+`-kinds` takes a comma-separated list of catalog kinds and runs only those, advisory ones included:
+
+```bash
+slopcheck -plain -kinds corporate_jargon,signpost_adverb < draft.txt
+```
+
+An unknown kind exits 2 and prints the valid list.
 
 ## Examples
 

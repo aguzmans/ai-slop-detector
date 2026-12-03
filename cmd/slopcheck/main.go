@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
 	slop "github.com/aguzmans/ai-slop-detector"
 )
@@ -33,6 +34,7 @@ func main() {
 	plain := flag.Bool("plain", false, "treat input as plain text (tweets, LinkedIn, markdown) instead of HTML")
 	asJSON := flag.Bool("json", false, "emit JSON")
 	failOnFindings := flag.Bool("fail-on-findings", false, "exit 1 when any tell is found")
+	kindsFlag := flag.String("kinds", "", "comma-separated detector kinds to run (default: every non-advisory kind)")
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
 
@@ -59,7 +61,26 @@ func main() {
 	if *plain {
 		format = slop.FormatPlain
 	}
-	report := slop.AnalyzeSlop(string(in), slop.SlopOptions{Format: format})
+	opts := slop.SlopOptions{Format: format}
+	if *kindsFlag != "" {
+		for _, k := range strings.Split(*kindsFlag, ",") {
+			k = strings.TrimSpace(k)
+			if k == "" {
+				continue
+			}
+			kind := slop.SlopKind(k)
+			if _, ok := slop.CatalogEntry(kind); !ok {
+				valid := make([]string, 0, len(slop.AllSlopKinds()))
+				for _, known := range slop.AllSlopKinds() {
+					valid = append(valid, string(known))
+				}
+				fmt.Fprintf(os.Stderr, "unknown kind %q; valid kinds: %s\n", k, strings.Join(valid, ", "))
+				os.Exit(2)
+			}
+			opts.Kinds = append(opts.Kinds, kind)
+		}
+	}
+	report := slop.AnalyzeSlop(string(in), opts)
 
 	out := output{TotalFindings: len(report.Findings)}
 	for _, f := range report.Findings {

@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Fix: the plain-text path HTML-escaped apostrophes to `&#39;`, which silently disabled every apostrophe-bearing tell (`Here's what you need to know`, `isn't just X, it's Y`). Apostrophes now survive normalization.
+- Add `corporate_jargon` (SLOP-020): `robust`, `seamless`, `frictionless`, `empower`, `unlock`, `streamline`, `synergy`, `best practices`, `value-add`. A sentence built from these scored clean before.
+- Add `signpost_adverb` (SLOP-021): `Moreover,` / `Furthermore,` / `Additionally,` / `Consequently,` / `Notably,` / `In addition,` anywhere in the body, not only paragraph openers inside an attribution paragraph.
+- Add `announcement_hype` (SLOP-022): `we're excited to share`, `thrilled to announce`, `the landscape is shifting`.
+- Add `negation_affirmation` variant 8: contracted comma antithesis (`X isn't just A, it's B`).
+- Extend fluff: `Here's what you need to know` / `Here is what you should know` / `Let's dive in`; `leverage` now matches without a following article (previously only `leverage the/this/...`).
+- CLI: add `-kinds` to select detectors, including advisory ones.
+
 ## v0.0.3
 
 - Publish the first downloadable `slopcheck` archives for Linux, macOS, and Windows on amd64 and arm64, plus `checksums.txt`.
