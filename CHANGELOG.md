@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.0.4
 
 - Fix: the plain-text path HTML-escaped apostrophes to `&#39;`, which silently disabled every apostrophe-bearing tell (`Here's what you need to know`, `isn't just X, it's Y`). Apostrophes now survive normalization.
 - Add `corporate_jargon` (SLOP-020): `robust`, `seamless`, `frictionless`, `empower`, `unlock`, `streamline`, `synergy`, `best practices`, `value-add`. A sentence built from these scored clean before.
