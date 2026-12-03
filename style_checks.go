@@ -465,6 +465,136 @@ func DetectStaccatoBurst(content string) StyleIssue {
 	}
 }
 
+// DetectShortDramaticRun finds clipped runs of three or four short
+// declaratives — the manufactured-emphasis rhythm that staccato_burst misses
+// because it starts at five sentences. The motivating case was an article
+// opening: "The statement is real. The paper is real. The break is not."
+//
+// Precision guards:
+//   - A three-sentence run in the lead fires on a repeated predicate or a
+//     negation; a four-sentence lead run also fires when every sentence is
+//     at most six words.
+//   - In the body, three sentences need both a repeated predicate and a
+//     negation; four need either.
+//   - Five-sentence runs are left to staccato_burst, so the two detectors do
+//     not double-count the same run.
+func DetectShortDramaticRun(content string) StyleIssue {
+	plain := StripCodeBlocks(content)
+	paragraphs := staccatoParaSplitRe.Split(plain, -1)
+	var matches []string
+	paraIndex := 0
+	for _, para := range paragraphs {
+		text := dramaticFragmentInlineStripRe.ReplaceAllString(para, "")
+		text = staccatoNonProseTagRe.ReplaceAllString(text, "")
+		text = strings.TrimSpace(text)
+		if text == "" {
+			continue
+		}
+		lead := paraIndex < 3
+		paraIndex++
+
+		sentences := staccatoSentenceSplitRe.Split(text, -1)
+		for i := 0; i < len(sentences); {
+			sentences[i] = strings.TrimSpace(sentences[i])
+			wc := shortDramaticWordCount(sentences[i])
+			if wc == 0 || wc > 8 {
+				i++
+				continue
+			}
+			j := i
+			for j < len(sentences) {
+				sentences[j] = strings.TrimSpace(sentences[j])
+				w := shortDramaticWordCount(sentences[j])
+				if w == 0 || w > 8 {
+					break
+				}
+				j++
+			}
+			run := sentences[i:j]
+			if len(run) >= 3 && len(run) <= 4 && shortDramaticRun(run, lead) {
+				matches = append(matches, strings.Join(run, ". "))
+			}
+			i = j
+		}
+	}
+	count := len(matches)
+	if count == 0 {
+		return StyleIssue{}
+	}
+	examples := deduplicateStrings(matches, maxStyleExamples)
+	return StyleIssue{
+		Count:    count,
+		Examples: examples,
+		Description: fmt.Sprintf(
+			"short dramatic sentence run used %d time(s) (3-4 consecutive sentences of ≤8 words, often with a repeated predicate or a closing negation — clipped AI emphasis)",
+			count,
+		),
+		Instruction: "merge the run into one or two complete sentences, or give each sentence a concrete detail. " +
+			"Do not stack short declaratives for emphasis, especially in the opening.",
+	}
+}
+
+// shortDramaticRun decides whether one 3-4 sentence run is the manufactured
+// emphasis shape rather than ordinary concise prose.
+func shortDramaticRun(sentences []string, lead bool) bool {
+	negation := false
+	allVeryShort := true
+	for _, s := range sentences {
+		if shortDramaticNegRe.MatchString(s) {
+			negation = true
+		}
+		if shortDramaticWordCount(s) > 6 {
+			allVeryShort = false
+		}
+	}
+	repeated := shortDramaticRepeatedPredicate(sentences)
+	switch len(sentences) {
+	case 3:
+		if lead {
+			return negation || repeated
+		}
+		return negation && repeated
+	case 4:
+		return negation || repeated || (lead && allVeryShort)
+	}
+	return false
+}
+
+// shortDramaticWordCount counts word-like tokens; punctuation and HTML tags
+// have already been stripped by the caller.
+func shortDramaticWordCount(s string) int {
+	return len(shortDramaticWordRe.FindAllString(s, -1))
+}
+
+// shortDramaticRepeatedPredicate reports whether two sentences in the run
+// share a predicate bigram ("is real", "was clear", "does work"). Requiring a
+// predicate word keeps a repeated subject ("The cat... The cat...") from
+// firing on its own.
+func shortDramaticRepeatedPredicate(sentences []string) bool {
+	counts := make(map[string]int)
+	for _, s := range sentences {
+		words := shortDramaticWordRe.FindAllString(strings.ToLower(s), -1)
+		seen := make(map[string]bool)
+		for i := 0; i+1 < len(words); i++ {
+			if !shortDramaticPredicateWords[words[i]] && !shortDramaticPredicateWords[words[i+1]] {
+				continue
+			}
+			bg := words[i] + " " + words[i+1]
+			if seen[bg] {
+				continue
+			}
+			seen[bg] = true
+			counts[bg]++
+		}
+	}
+	for _, n := range counts {
+		if n >= 2 {
+			return true
+		}
+	}
+	return false
+}
+
 // DetectCommaSplice finds two independent clauses joined by only a comma —
 // the asyndeton that makes AI prose read as disconnected staccato:
 // "The token meter climbs, the ticket sits untouched." It is deliberately
@@ -637,7 +767,24 @@ var (
 	// or end of string. Leaves the terminator behind, which is fine for
 	// word counting on each split chunk.
 	staccatoSentenceSplitRe = regexp.MustCompile(`[.!?]\s+`)
+
+	// Short-dramatic run — word tokens, negation cues, and the predicate
+	// vocabulary used to decide whether a 3-4 sentence run is manufactured
+	// emphasis rather than ordinary concise prose.
+	shortDramaticWordRe = regexp.MustCompile(`[A-Za-z0-9][A-Za-z0-9’'-]*`)
+	shortDramaticNegRe  = regexp.MustCompile(`(?i)\b(?:is|are|was|were|does|do|did|has|have|had|can|could|will|would|should|must)\s+not\b|\b(?:never|no|none|nobody|nothing)\b`)
 )
+
+// shortDramaticPredicateWords is deliberately a verb/copula set: a repeated
+// bigram only counts as a repeated predicate when one side is in this map.
+var shortDramaticPredicateWords = map[string]bool{
+	"is": true, "are": true, "was": true, "were": true, "be": true, "been": true, "being": true,
+	"has": true, "have": true, "had": true, "does": true, "do": true, "did": true,
+	"can": true, "could": true, "will": true, "would": true, "should": true, "must": true,
+	"may": true, "might": true, "seems": true, "seem": true, "looks": true, "look": true,
+	"feels": true, "feel": true, "becomes": true, "become": true, "means": true, "mean": true,
+	"shows": true, "show": true, "proves": true, "prove": true,
+}
 
 // DetectCapabilityToOutcome [SPEC-040] finds the pattern where the post
 // takes a real malware/attack CAPABILITY documented in research and
@@ -866,6 +1013,7 @@ func HasFixableStyleIssues(content string) bool {
 		DetectRhetoricalQAndA(content).Count > 0 ||
 		DetectDramaticFragment(content).Count > 0 ||
 		DetectStaccatoBurst(content).Count > 0 ||
+		DetectShortDramaticRun(content).Count > 0 ||
 		DetectCommaSplice(content).Count > 0 ||
 		DetectCapabilityToOutcome(content).Count > 0 ||
 		DetectUncitedAppealToAuthority(content).Count > 0 ||
@@ -988,7 +1136,7 @@ func DetectLeadSlop(content string) StyleIssue {
 	count := 0
 	report := AnalyzeSlop(lead, SlopOptions{
 		Scope: ScopeLead,
-		Kinds: []SlopKind{KindNegationAffirmation, KindNotOnlyButAlso, KindAbstractReframe},
+		Kinds: []SlopKind{KindNegationAffirmation, KindNotOnlyButAlso, KindAbstractReframe, KindShortDramaticRun},
 	})
 	for _, f := range report.Findings {
 		count += f.Issue.Count
@@ -1000,9 +1148,10 @@ func DetectLeadSlop(content string) StyleIssue {
 	return StyleIssue{
 		Count:       count,
 		Examples:    deduplicateStrings(examples, maxStyleExamples),
-		Description: fmt.Sprintf("AI-slop reframing in the article's opening paragraph(s) (%d instance(s))", count),
+		Description: fmt.Sprintf("AI-slop in the article's opening paragraph(s) (%d instance(s))", count),
 		Instruction: "rewrite the opening to state its point plainly; remove antithesis " +
-			"('X is not A. It is B.' / 'not only X but also Y') and abstract reframing from the first paragraph.",
+			"('X is not A. It is B.' / 'not only X but also Y'), abstract reframing, and clipped " +
+			"three- or four-sentence runs from the first paragraphs.",
 	}
 }
 
@@ -1082,6 +1231,7 @@ func BuildSurgicalStyleInstructions(content string) string {
 			KindRhetoricalQA,
 			KindDramaticFragment,
 			KindStaccatoBurst,
+			KindShortDramaticRun,
 			KindCommaSplice,
 			KindCapabilityToOutcome,
 			KindUncitedAuthority,

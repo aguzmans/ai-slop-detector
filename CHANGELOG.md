@@ -6,6 +6,7 @@
 - Add `corporate_jargon` (SLOP-020): `robust`, `seamless`, `frictionless`, `empower`, `unlock`, `streamline`, `synergy`, `best practices`, `value-add`. A sentence built from these scored clean before.
 - Add `signpost_adverb` (SLOP-021): `Moreover,` / `Furthermore,` / `Additionally,` / `Consequently,` / `Notably,` / `In addition,` anywhere in the body, not only paragraph openers inside an attribution paragraph.
 - Add `announcement_hype` (SLOP-022): `we're excited to share`, `thrilled to announce`, `the landscape is shifting`.
+- Add `short_dramatic_run` (SLOP-023): three or four consecutive ≤8-word sentences that read as clipped emphasis (`The statement is real. The paper is real. The break is not.`). `staccato_burst` starts at five, so this closes the opening-run gap; lead runs also trip the hard lead gate.
 - Add `negation_affirmation` variant 8: contracted comma antithesis (`X isn't just A, it's B`).
 - Extend fluff: `Here's what you need to know` / `Here is what you should know` / `Let's dive in`; `leverage` now matches without a following article (previously only `leverage the/this/...`).
 - CLI: add `-kinds` to select detectors, including advisory ones.

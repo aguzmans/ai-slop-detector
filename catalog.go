@@ -63,6 +63,7 @@ const (
 	KindCorporateJargon     SlopKind = "corporate_jargon"
 	KindSignpostAdverb      SlopKind = "signpost_adverb"
 	KindAnnouncementHype    SlopKind = "announcement_hype"
+	KindShortDramaticRun    SlopKind = "short_dramatic_run"
 )
 
 // SlopScope is where a tell applies. It is metadata stamped onto findings for
@@ -128,6 +129,12 @@ const SignpostAdverbPromptRule = `- NO SIGNPOST ADVERBS: do not open a sentence 
 // and empty "the landscape is shifting" framing.
 const AnnouncementHypePromptRule = `- NO ANNOUNCEMENT AFFECT: do not write "we're excited to share", "thrilled to announce", or "the landscape is shifting/evolving". State what shipped, for whom, and what changes; the reader supplies the enthusiasm.`
 
+// ShortDramaticRunPromptRule backs KindShortDramaticRun: the clipped
+// three- or four-sentence run that manufactures emphasis, especially in an
+// opening. "The statement is real. The paper is real. The break is not." is
+// the motivating shape.
+const ShortDramaticRunPromptRule = `- NO SHORT-DRAMATIC RUNS: do not stack three or four clipped declaratives to manufacture emphasis ("The statement is real. The paper is real. The break is not."). Connect the facts in one or two complete sentences, or give each sentence enough context to stand on its own. This is a hard rule for the opening.`
+
 // CommaSplicePromptRule backs KindCommaSplice. The tell is a comma splice:
 // two independent clauses joined by only a comma, which reads as disconnected
 // staccato ("The meter climbs, the ticket sits untouched").
@@ -182,6 +189,10 @@ var slopCatalog = []SlopEntry{
 	// penalties: they read as AI even when the facts are fine.
 	{ID: "SLOP-021", Kind: KindSignpostAdverb, Scope: ScopeBody, Severity: SeverityPenalty, Label: "signpost adverbs", Detect: DetectSignpostAdverbs, PromptText: SignpostAdverbPromptRule},
 	{ID: "SLOP-022", Kind: KindAnnouncementHype, Scope: ScopeBody, Severity: SeverityPenalty, Label: "announcement hype", Detect: DetectAnnouncementHype, PromptText: AnnouncementHypePromptRule},
+	// Clipped runs of three or four short declaratives ("The statement is real.
+	// The paper is real. The break is not.") that staccato_burst misses because
+	// it requires five. Lead runs are also wired into the hard lead gate.
+	{ID: "SLOP-023", Kind: KindShortDramaticRun, Scope: ScopeBody, Severity: SeverityPenalty, Label: "short dramatic sentence run", Detect: DetectShortDramaticRun, PromptText: ShortDramaticRunPromptRule},
 }
 
 // catalogByKind indexes slopCatalog for O(1) lookup by kind.

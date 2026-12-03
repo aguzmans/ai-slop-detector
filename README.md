@@ -109,7 +109,7 @@ Each tell is one row in `catalog.go`:
 
 Adding a tell means adding one detector and one catalog row. The prompt text, detector, and report stay in the same place.
 
-Current families include antithesis reframes, fluff, AI vocabulary, marketing jargon, signpost adverbs, announcement hype, verb substitutions, rhetorical Q&A, dramatic fragments, staccato bursts, comma splices, transition openers, vendor tone, uncited authority, capability-to-outcome inflation, heading significance, and sourcing tells.
+Current families include antithesis reframes, fluff, AI vocabulary, marketing jargon, signpost adverbs, announcement hype, verb substitutions, rhetorical Q&A, dramatic fragments, staccato bursts, short dramatic sentence runs, comma splices, transition openers, vendor tone, uncited authority, capability-to-outcome inflation, heading significance, and sourcing tells.
 
 ## CLI
 
