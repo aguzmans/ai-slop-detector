@@ -16,6 +16,46 @@ for _, f := range report.Findings {
 }
 ```
 
+## Quick start (first time in a terminal)
+
+You do not need Go to use the CLI. Download the archive for your computer,
+unpack it, and run `slopcheck`.
+
+1. Open the [releases page](https://github.com/aguzmans/ai-slop-detector/releases/latest).
+2. Download the file that matches your OS and CPU:
+   - Linux: `ai-slop-detector_0.0.4_linux_amd64.tar.gz` (or `arm64`)
+   - macOS: `ai-slop-detector_0.0.4_darwin_amd64.tar.gz` (Intel) or `_arm64` (Apple Silicon)
+   - Windows: `ai-slop-detector_0.0.4_windows_amd64.zip` (or `arm64`)
+3. Unpack it and confirm the binary runs.
+
+Linux and macOS:
+
+```bash
+tar xzf ai-slop-detector_0.0.4_linux_amd64.tar.gz
+./slopcheck -version
+```
+
+Windows PowerShell:
+
+```powershell
+Expand-Archive .\ai-slop-detector_0.0.4_windows_amd64.zip -DestinationPath .
+.\slopcheck.exe -version
+```
+
+4. Check a draft. HTML is the default; add `-plain` for text, `-json` for
+   machine-readable output, and `-fail-on-findings` to exit 1 when anything
+   fires.
+
+```bash
+./slopcheck -plain draft.txt
+./slopcheck -file draft.html -json
+cat draft.txt | ./slopcheck -plain
+```
+
+If the release ships a `checksums.txt`, verify the archive before unpacking:
+`sha256sum -c checksums.txt --ignore-missing` on Linux, or
+`shasum -a 256 -c checksums.txt` on macOS.
+
 ## Why a separate module
 
 The detector is intentionally independent of any publisher, database, scoring system, or agent framework. Input is a string plus options; output is a report. Callers keep their own policy: which findings block, which penalize, and which trigger a rewrite.
@@ -48,7 +88,7 @@ Prebuilt binaries are attached to every release for Linux, macOS, and Windows
 
 ```bash
 curl -L -o slopcheck.tar.gz \
-  https://github.com/aguzmans/ai-slop-detector/releases/download/v0.0.3/ai-slop-detector_0.0.3_linux_amd64.tar.gz
+  https://github.com/aguzmans/ai-slop-detector/releases/download/v0.0.4/ai-slop-detector_0.0.4_linux_amd64.tar.gz
 tar xzf slopcheck.tar.gz
 ./slopcheck -version
 ```
