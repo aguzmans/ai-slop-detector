@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.0.5
+
+- Add `FixableStyleKinds()` as the single policy list for surgical style fixes, and route both `HasFixableStyleIssues` and `BuildSurgicalStyleInstructions` through `AnalyzeSlop`.
+- Include the v0.0.4 style detectors in that list: `corporate_jargon`, `signpost_adverb`, `announcement_hype`, and `short_dramatic_run`. Previously the detectors fired in `slopcheck` but the enhance/surgical-rewrite path skipped them, so the agent could not fix what the self-check reported.
+- Regression test pins the four kinds in the policy list and verifies both entry points surface them.
+
 ## v0.0.4
 
 - Fix: the plain-text path HTML-escaped apostrophes to `&#39;`, which silently disabled every apostrophe-bearing tell (`Here's what you need to know`, `isn't just X, it's Y`). Apostrophes now survive normalization.

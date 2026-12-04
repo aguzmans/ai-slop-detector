@@ -1001,25 +1001,42 @@ func DetectTransitionOpener(content string) StyleIssue {
 	}
 }
 
+// FixableStyleKinds is the single list of catalog kinds that the
+// enhance/surgical-rewrite path is allowed to repair. It is the source of
+// truth for both HasFixableStyleIssues and BuildSurgicalStyleInstructions;
+// add a new style tell here and both surfaces pick it up.
+//
+// Sourcing tells (secondhand_citation, relay_attribution, overclaim_scope) are
+// deliberately absent: they are handled by the naturalness/quality policy, not
+// by the surgical style block. Advisory tells are also absent by design.
+func FixableStyleKinds() []SlopKind {
+	return []SlopKind{
+		KindNegationAffirmation,
+		KindVocab,
+		KindVerbSubstitution,
+		KindBegsTheQuestion,
+		KindFluff,
+		KindRhetoricalQA,
+		KindDramaticFragment,
+		KindStaccatoBurst,
+		KindShortDramaticRun,
+		KindCommaSplice,
+		KindCapabilityToOutcome,
+		KindUncitedAuthority,
+		KindTransitionOpener,
+		KindVendorFanboy,
+		KindAbstractReframe,
+		KindCorporateJargon,
+		KindSignpostAdverb,
+		KindAnnouncementHype,
+	}
+}
+
 // HasFixableStyleIssues returns true when any style detector fires.
 // Used by enhance_quality to decide whether to include the surgical
 // style-fix block in the enhancement prompt.
 func HasFixableStyleIssues(content string) bool {
-	return DetectNegationAffirmation(content).Count > 0 ||
-		DetectAISlopWords(content).Count > 0 ||
-		DetectVerbSubstitutions(content).Count > 0 ||
-		DetectBegsTheQuestion(content).Count > 0 ||
-		DetectFluffPhrases(content).Count > 0 ||
-		DetectRhetoricalQAndA(content).Count > 0 ||
-		DetectDramaticFragment(content).Count > 0 ||
-		DetectStaccatoBurst(content).Count > 0 ||
-		DetectShortDramaticRun(content).Count > 0 ||
-		DetectCommaSplice(content).Count > 0 ||
-		DetectCapabilityToOutcome(content).Count > 0 ||
-		DetectUncitedAppealToAuthority(content).Count > 0 ||
-		DetectTransitionOpener(content).Count > 0 ||
-		DetectVendorFanboyTone(content).Count > 0 ||
-		DetectAbstractReframe(content).Count > 0
+	return len(AnalyzeSlop(content, SlopOptions{Kinds: FixableStyleKinds()}).Findings) > 0
 }
 
 // [SPEC-070] DetectVendorFanboyTone finds vendor marketing superlatives —
@@ -1221,25 +1238,7 @@ func BuildSurgicalStyleInstructions(content string) string {
 	// AnalyzeSlop. The Kinds list preserves the exact prior detector order so
 	// the emitted prompt block is byte-identical. AnalyzeSlop already returns
 	// only detectors that fired.
-	report := AnalyzeSlop(content, SlopOptions{
-		Kinds: []SlopKind{
-			KindNegationAffirmation,
-			KindVocab,
-			KindVerbSubstitution,
-			KindBegsTheQuestion,
-			KindFluff,
-			KindRhetoricalQA,
-			KindDramaticFragment,
-			KindStaccatoBurst,
-			KindShortDramaticRun,
-			KindCommaSplice,
-			KindCapabilityToOutcome,
-			KindUncitedAuthority,
-			KindTransitionOpener,
-			KindVendorFanboy,
-			KindAbstractReframe,
-		},
-	})
+	report := AnalyzeSlop(content, SlopOptions{Kinds: FixableStyleKinds()})
 	if len(report.Findings) == 0 {
 		return ""
 	}
