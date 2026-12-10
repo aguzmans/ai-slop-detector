@@ -35,6 +35,23 @@ func TestShortDramaticRun_PlainShortSentencesPass(t *testing.T) {
 	}
 }
 
+func TestShortDramaticRun_TwoOfThreeWithNegation(t *testing.T) {
+	long := `<p>This paragraph is deliberately long enough that it cannot be mistaken for a clipped run, because the detector treats the first three substantial paragraphs as the lead.</p>`
+	content := long + long + long + `<p>No breach. No key dumped in a pastebin. No CVE, because there was no vulnerability to assign one to.</p>`
+	got := DetectShortDramaticRun(content)
+	if got.Count != 1 {
+		t.Fatalf("expected two-of-three negative fragments to fire, got %d (%v)", got.Count, got.Examples)
+	}
+}
+
+func TestShortDramaticRun_TwoOfThreeWithoutNegationPasses(t *testing.T) {
+	long := `<p>This paragraph is deliberately long enough that it cannot be mistaken for a clipped run, because the detector treats the first three substantial paragraphs as the lead.</p>`
+	content := long + long + long + `<p>The build passed. The deploy is healthy. The team will review the rollout metrics on Friday.</p>`
+	if got := DetectShortDramaticRun(content); got.Count != 0 {
+		t.Fatalf("plain short-then-long prose should pass, got %d (%v)", got.Count, got.Examples)
+	}
+}
+
 func TestShortDramaticRun_FiveSentencesLeftToStaccato(t *testing.T) {
 	content := `<p>One. Two. Three. Four. Five.</p>`
 	if got := DetectShortDramaticRun(content); got.Count != 0 {

@@ -495,26 +495,29 @@ func DetectShortDramaticRun(content string) StyleIssue {
 
 		sentences := staccatoSentenceSplitRe.Split(text, -1)
 		for i := 0; i < len(sentences); {
-			sentences[i] = strings.TrimSpace(sentences[i])
-			wc := shortDramaticWordCount(sentences[i])
-			if wc == 0 || wc > 8 {
-				i++
-				continue
-			}
-			j := i
-			for j < len(sentences) {
-				sentences[j] = strings.TrimSpace(sentences[j])
-				w := shortDramaticWordCount(sentences[j])
-				if w == 0 || w > 8 {
+			matched := false
+			for _, n := range []int{4, 3} {
+				if i+n > len(sentences) {
+					continue
+				}
+				run := sentences[i : i+n]
+				for k := range run {
+					run[k] = strings.TrimSpace(run[k])
+				}
+				// Five or more short sentences belong to staccato_burst.
+				if shortDramaticInsideFiveRun(sentences, i, i+n) {
+					continue
+				}
+				if shortDramaticRun(run, lead) {
+					matches = append(matches, strings.Join(run, ". "))
+					i += n
+					matched = true
 					break
 				}
-				j++
 			}
-			run := sentences[i:j]
-			if len(run) >= 3 && len(run) <= 4 && shortDramaticRun(run, lead) {
-				matches = append(matches, strings.Join(run, ". "))
+			if !matched {
+				i++
 			}
-			i = j
 		}
 	}
 	count := len(matches)
@@ -526,7 +529,7 @@ func DetectShortDramaticRun(content string) StyleIssue {
 		Count:    count,
 		Examples: examples,
 		Description: fmt.Sprintf(
-			"short dramatic sentence run used %d time(s) (3-4 consecutive sentences of ≤8 words, often with a repeated predicate or a closing negation — clipped AI emphasis)",
+			"short dramatic sentence run used %d time(s) (3-4 consecutive sentences with at least two ≤8 words, often with a repeated predicate or a closing negation — clipped AI emphasis)",
 			count,
 		),
 		Instruction: "merge the run into one or two complete sentences, or give each sentence a concrete detail. " +
@@ -539,6 +542,7 @@ func DetectShortDramaticRun(content string) StyleIssue {
 func shortDramaticRun(sentences []string, lead bool) bool {
 	negation := false
 	allVeryShort := true
+	shortCount := 0
 	for _, s := range sentences {
 		if shortDramaticNegRe.MatchString(s) {
 			negation = true
@@ -546,18 +550,45 @@ func shortDramaticRun(sentences []string, lead bool) bool {
 		if shortDramaticWordCount(s) > 6 {
 			allVeryShort = false
 		}
+		if shortDramaticWordCount(s) <= 8 {
+			shortCount++
+		}
 	}
 	repeated := shortDramaticRepeatedPredicate(sentences)
 	switch len(sentences) {
 	case 3:
-		if lead {
-			return negation || repeated
+		if shortCount < 2 {
+			return false
 		}
-		return negation && repeated
+		return negation || repeated
 	case 4:
+		if shortCount < 2 {
+			return false
+		}
 		return negation || repeated || (lead && allVeryShort)
 	}
 	return false
+}
+
+// shortDramaticInsideFiveRun reports whether the window sits inside a run of
+// five or more consecutive short sentences, which staccato_burst owns.
+func shortDramaticInsideFiveRun(sentences []string, start, end int) bool {
+	left, right := start, end
+	for left > 0 {
+		wc := shortDramaticWordCount(strings.TrimSpace(sentences[left-1]))
+		if wc == 0 || wc > 8 {
+			break
+		}
+		left--
+	}
+	for right < len(sentences) {
+		wc := shortDramaticWordCount(strings.TrimSpace(sentences[right]))
+		if wc == 0 || wc > 8 {
+			break
+		}
+		right++
+	}
+	return right-left >= 5
 }
 
 // shortDramaticWordCount counts word-like tokens; punctuation and HTML tags
@@ -1001,25 +1032,42 @@ func DetectTransitionOpener(content string) StyleIssue {
 	}
 }
 
+// FixableStyleKinds is the single list of catalog kinds that the
+// enhance/surgical-rewrite path is allowed to repair. It is the source of
+// truth for both HasFixableStyleIssues and BuildSurgicalStyleInstructions;
+// add a new style tell here and both surfaces pick it up.
+//
+// Sourcing tells (secondhand_citation, relay_attribution, overclaim_scope) are
+// deliberately absent: they are handled by the naturalness/quality policy, not
+// by the surgical style block. Advisory tells are also absent by design.
+func FixableStyleKinds() []SlopKind {
+	return []SlopKind{
+		KindNegationAffirmation,
+		KindVocab,
+		KindVerbSubstitution,
+		KindBegsTheQuestion,
+		KindFluff,
+		KindRhetoricalQA,
+		KindDramaticFragment,
+		KindStaccatoBurst,
+		KindShortDramaticRun,
+		KindCommaSplice,
+		KindCapabilityToOutcome,
+		KindUncitedAuthority,
+		KindTransitionOpener,
+		KindVendorFanboy,
+		KindAbstractReframe,
+		KindCorporateJargon,
+		KindSignpostAdverb,
+		KindAnnouncementHype,
+	}
+}
+
 // HasFixableStyleIssues returns true when any style detector fires.
 // Used by enhance_quality to decide whether to include the surgical
 // style-fix block in the enhancement prompt.
 func HasFixableStyleIssues(content string) bool {
-	return DetectNegationAffirmation(content).Count > 0 ||
-		DetectAISlopWords(content).Count > 0 ||
-		DetectVerbSubstitutions(content).Count > 0 ||
-		DetectBegsTheQuestion(content).Count > 0 ||
-		DetectFluffPhrases(content).Count > 0 ||
-		DetectRhetoricalQAndA(content).Count > 0 ||
-		DetectDramaticFragment(content).Count > 0 ||
-		DetectStaccatoBurst(content).Count > 0 ||
-		DetectShortDramaticRun(content).Count > 0 ||
-		DetectCommaSplice(content).Count > 0 ||
-		DetectCapabilityToOutcome(content).Count > 0 ||
-		DetectUncitedAppealToAuthority(content).Count > 0 ||
-		DetectTransitionOpener(content).Count > 0 ||
-		DetectVendorFanboyTone(content).Count > 0 ||
-		DetectAbstractReframe(content).Count > 0
+	return len(AnalyzeSlop(content, SlopOptions{Kinds: FixableStyleKinds()}).Findings) > 0
 }
 
 // [SPEC-070] DetectVendorFanboyTone finds vendor marketing superlatives —
@@ -1221,25 +1269,7 @@ func BuildSurgicalStyleInstructions(content string) string {
 	// AnalyzeSlop. The Kinds list preserves the exact prior detector order so
 	// the emitted prompt block is byte-identical. AnalyzeSlop already returns
 	// only detectors that fired.
-	report := AnalyzeSlop(content, SlopOptions{
-		Kinds: []SlopKind{
-			KindNegationAffirmation,
-			KindVocab,
-			KindVerbSubstitution,
-			KindBegsTheQuestion,
-			KindFluff,
-			KindRhetoricalQA,
-			KindDramaticFragment,
-			KindStaccatoBurst,
-			KindShortDramaticRun,
-			KindCommaSplice,
-			KindCapabilityToOutcome,
-			KindUncitedAuthority,
-			KindTransitionOpener,
-			KindVendorFanboy,
-			KindAbstractReframe,
-		},
-	})
+	report := AnalyzeSlop(content, SlopOptions{Kinds: FixableStyleKinds()})
 	if len(report.Findings) == 0 {
 		return ""
 	}

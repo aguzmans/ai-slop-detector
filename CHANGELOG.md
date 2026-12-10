@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.0.6
+
+- Broaden `short_dramatic_run`: a 3-4 sentence window now fires when at least two sentences are ≤8 words and the window contains a negation or repeated predicate. This catches negative quick-fire runs with a longer explanatory tail (`No breach. No key dumped. No CVE, because ...`) that the all-short threshold missed.
+- Keep five-sentence all-short runs with `staccato_burst`, so the two detectors do not double-count.
+- Add regression tests for the two-of-three negation case and a plain short-then-long paragraph that must stay clean.
+
+## v0.0.5
+
+- Add `FixableStyleKinds()` as the single policy list for surgical style fixes, and route both `HasFixableStyleIssues` and `BuildSurgicalStyleInstructions` through `AnalyzeSlop`.
+- Include the v0.0.4 style detectors in that list: `corporate_jargon`, `signpost_adverb`, `announcement_hype`, and `short_dramatic_run`. Previously the detectors fired in `slopcheck` but the enhance/surgical-rewrite path skipped them, so the agent could not fix what the self-check reported.
+- Regression test pins the four kinds in the policy list and verifies both entry points surface them.
+
 ## v0.0.4
 
 - Fix: the plain-text path HTML-escaped apostrophes to `&#39;`, which silently disabled every apostrophe-bearing tell (`Here's what you need to know`, `isn't just X, it's Y`). Apostrophes now survive normalization.

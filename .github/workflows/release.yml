@@ -20,6 +20,9 @@ jobs:
         with:
           go-version: "1.26.x"
 
+      - name: Verify README and CHANGELOG match the tag
+        run: ./scripts/check-release-docs.sh "$GITHUB_REF_NAME"
+
       - uses: goreleaser/goreleaser-action@v6
         with:
           distribution: goreleaser

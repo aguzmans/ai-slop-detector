@@ -1,6 +1,9 @@
 package slop
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // Covers the gaps found on 2026-12-03 while testing slopcheck 0.0.3 against
 // drafts and crafted samples: marketing jargon ("robust", "seamless",
@@ -169,5 +172,41 @@ func TestAnnouncementHype(t *testing.T) {
 	clean := "The regulator published the final rule; banks have until March to comply."
 	if got := DetectAnnouncementHype(clean); got.Count != 0 {
 		t.Fatalf("plain news sentence flagged: %+v", got)
+	}
+}
+
+// TestFixableStyleKindsIncludesV04 pins the v0.0.5 wiring: every new style
+// tell from v0.0.4 must be in the surgical/enhance policy list, not just the
+// self-check tool. This is the regression guard for the drift where
+// corporate_jargon/signpost_adverb/announcement_hype were detectable but not
+// fixable by the pipeline.
+func TestFixableStyleKindsIncludesV04(t *testing.T) {
+	want := []SlopKind{
+		KindCorporateJargon,
+		KindSignpostAdverb,
+		KindAnnouncementHype,
+		KindShortDramaticRun,
+	}
+	got := make(map[SlopKind]bool, len(FixableStyleKinds()))
+	for _, k := range FixableStyleKinds() {
+		got[k] = true
+	}
+	for _, k := range want {
+		if !got[k] {
+			t.Errorf("FixableStyleKinds missing %q", k)
+		}
+	}
+
+	content := `<p>We're excited to share a robust, seamless platform. Moreover, it unlocks value. ` +
+		`This paragraph deliberately contains enough words to break the run and let the next case stand alone without the five-sentence staccato detector. ` +
+		`The launch is real. The demo is real. The benchmark is not.</p>`
+	if !HasFixableStyleIssues(content) {
+		t.Fatal("HasFixableStyleIssues missed v0.0.4 style tells")
+	}
+	instr := BuildSurgicalStyleInstructions(content)
+	for _, label := range []string{"marketing jargon", "signpost adverb", "announcement hype", "short dramatic sentence run"} {
+		if !strings.Contains(instr, label) {
+			t.Errorf("surgical instructions missing %q:\n%s", label, instr)
+		}
 	}
 }
