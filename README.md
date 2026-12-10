@@ -23,22 +23,22 @@ unpack it, and run `slopcheck`.
 
 1. Open the [releases page](https://github.com/aguzmans/ai-slop-detector/releases/latest).
 2. Download the file that matches your OS and CPU:
-   - Linux: `ai-slop-detector_0.0.4_linux_amd64.tar.gz` (or `arm64`)
-   - macOS: `ai-slop-detector_0.0.4_darwin_amd64.tar.gz` (Intel) or `_arm64` (Apple Silicon)
-   - Windows: `ai-slop-detector_0.0.4_windows_amd64.zip` (or `arm64`)
+   - Linux: `ai-slop-detector_0.0.7_linux_amd64.tar.gz` (or `arm64`)
+   - macOS: `ai-slop-detector_0.0.7_darwin_amd64.tar.gz` (Intel) or `_arm64` (Apple Silicon)
+   - Windows: `ai-slop-detector_0.0.7_windows_amd64.zip` (or `arm64`)
 3. Unpack it and confirm the binary runs.
 
 Linux and macOS:
 
 ```bash
-tar xzf ai-slop-detector_0.0.4_linux_amd64.tar.gz
+tar xzf ai-slop-detector_0.0.7_linux_amd64.tar.gz
 ./slopcheck -version
 ```
 
 Windows PowerShell:
 
 ```powershell
-Expand-Archive .\ai-slop-detector_0.0.4_windows_amd64.zip -DestinationPath .
+Expand-Archive .\ai-slop-detector_0.0.7_windows_amd64.zip -DestinationPath .
 .\slopcheck.exe -version
 ```
 
@@ -88,7 +88,7 @@ Prebuilt binaries are attached to every release for Linux, macOS, and Windows
 
 ```bash
 curl -L -o slopcheck.tar.gz \
-  https://github.com/aguzmans/ai-slop-detector/releases/download/v0.0.4/ai-slop-detector_0.0.4_linux_amd64.tar.gz
+  https://github.com/aguzmans/ai-slop-detector/releases/download/v0.0.7/ai-slop-detector_0.0.7_linux_amd64.tar.gz
 tar xzf slopcheck.tar.gz
 ./slopcheck -version
 ```
